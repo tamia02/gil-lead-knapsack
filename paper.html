@@ -1,0 +1,123 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Which leads should a one-person studio chase this week?</title>
+<style>
+@page { size: A4; margin: 18mm 16mm; }
+body { font-family: Georgia, "Times New Roman", serif; font-size: 10.5pt; line-height: 1.45; color:#111; }
+h1 { font-size: 17pt; margin: 0 0 4px 0; line-height:1.2; }
+.sub { font-size: 10pt; color:#444; margin-bottom: 14px; }
+h2 { font-size: 12pt; margin: 16px 0 5px 0; border-bottom: 1px solid #ccc; padding-bottom:2px; }
+h3 { font-size: 10.5pt; margin: 10px 0 3px 0; font-style: italic; }
+table { border-collapse: collapse; width: 100%; font-size: 9pt; margin: 6px 0 8px 0; font-family: "Helvetica Neue", Arial, sans-serif;}
+th, td { border: 1px solid #bbb; padding: 3px 5px; text-align: left; }
+th { background: #f2f2f2; }
+td.n, th.n { text-align: right; }
+code, .mono { font-family: "Courier New", monospace; font-size: 9pt; }
+.eq { margin: 6px 0 6px 14px; font-style: italic; }
+.note { font-size: 9pt; color:#333; background:#f7f7f7; border-left:3px solid #999; padding:6px 8px; margin:8px 0; }
+ul, ol { margin: 4px 0 6px 18px; padding:0; }
+li { margin-bottom: 2px; }
+.small { font-size: 9pt; color:#444; }
+</style></head><body>
+
+<h1>Which leads should a one-person studio chase this week?</h1>
+<div class="sub">A 0/1 knapsack model for selling hours &middot; Optimization &amp; Decision Science track &middot; Global Mathematical Modeling &amp; Innovation Challenge (Global Innovation League), December 2026 &middot; Entry by Tasmiya Siddiqui</div>
+
+<h2>1. The decision</h2>
+<p>A one-person studio has a pipeline of open quotes and a fixed number of hours it can spend selling this week: follow-ups, calls, revised scopes, samples. Every lead chased costs hours whether or not it closes, and hours spent on one lead cannot be spent on another. The decision is a set, not a ranking: <em>which subset of leads should be worked this week?</em></p>
+<p><strong>One result that matters.</strong> With 10 selling hours and the 14-lead pipeline in <code>leads.csv</code>, the model's plan is 8 leads for an expected collected revenue of <strong>INR 64,150</strong>, against INR 62,775 for the obvious "best value per hour first" habit (+2.2%) and INR 33,500 for "chase the biggest quotes" (&minus;47.8%). It also shows that the exact list is fragile while the <em>core</em> of the list is stable, which changes what the recommendation should be.</p>
+
+<h2>2. Variables, units and assumptions</h2>
+<table>
+<tr><th>Symbol</th><th>Meaning</th><th>Unit</th><th>Source</th></tr>
+<tr><td class="mono">v<sub>i</sub></td><td>quoted value of lead <em>i</em>, i.e. the amount collected if it closes</td><td>INR</td><td>pipeline</td></tr>
+<tr><td class="mono">p<sub>i</sub></td><td>probability lead <em>i</em> closes if it is worked this week</td><td>dimensionless, 0&ndash;1</td><td>judgement, one number per lead</td></tr>
+<tr><td class="mono">h<sub>i</sub></td><td>selling hours needed to work lead <em>i</em> to a decision</td><td>hours</td><td>estimate per lead</td></tr>
+<tr><td class="mono">H</td><td>selling hours available in the week</td><td>hours</td><td>calendar capacity</td></tr>
+<tr><td class="mono">x<sub>i</sub></td><td>decision variable: 1 if lead <em>i</em> is worked this week, 0 otherwise</td><td>binary</td><td>model output</td></tr>
+</table>
+<p class="small"><strong>Data.</strong> Every number in <code>leads.csv</code> is synthetic and illustrative, written to show the method. No client names, no real quotes, nothing private. A user replaces the four columns with their own pipeline.</p>
+
+<h3>Assumptions, stated so they can be attacked</h3>
+<ol>
+<li>Revenue from lead <em>i</em> is a Bernoulli event with mean <em>p<sub>i</sub>v<sub>i</sub></em>, and outcomes are <strong>independent</strong> across leads.</li>
+<li>Hours are the only scarce resource; delivery capacity after winning is not modelled (a deliberate scope limit, see &sect;6).</li>
+<li>Working a lead costs its full <em>h<sub>i</sub></em> whether it closes or not, and partial work has no partial payoff.</li>
+<li>Quotes and probabilities are known at planning time; the pipeline does not change mid-week.</li>
+</ol>
+
+<h2>3. Model</h2>
+<p>The objective is expected collected revenue from the hours available:</p>
+<div class="eq">maximise &nbsp; E(x) = &Sigma;<sub>i</sub> x<sub>i</sub> p<sub>i</sub> v<sub>i</sub> &nbsp;&nbsp; subject to &nbsp;&nbsp; &Sigma;<sub>i</sub> x<sub>i</sub> h<sub>i</sub> &le; H, &nbsp; x<sub>i</sub> &isin; {0,1}</div>
+<p>This is a 0/1 knapsack problem: capacity <em>H</em> hours, item <em>i</em> weighing <em>h<sub>i</sub></em> hours and worth <em>p<sub>i</sub>v<sub>i</sub></em> INR in expectation. It is solved exactly by dynamic programming over half-hour slots, with capacity <em>C = H / 0.5 = 20</em> slots and weight <em>w<sub>i</sub> = h<sub>i</sub> / 0.5</em>:</p>
+<div class="eq">V(k, c) = max( V(k&minus;1, c), &nbsp; V(k&minus;1, c&minus;w<sub>k</sub>) + p<sub>k</sub>v<sub>k</sub> ) &nbsp;&nbsp; with V(0, c) = 0</div>
+<p>The optimum is <em>V(n, C)</em>; the chosen set is recovered by backtracking. The half-hour slot is the smallest unit anyone plans selling time in, and every <em>h<sub>i</sub></em> in the sample data is a multiple of it, so discretisation introduces no error here.</p>
+
+<h3>Why knapsack rather than a ranked list</h3>
+<p>The habit the model replaces is ranking leads by value per hour and taking them until the week fills. That greedy rule is exactly right only when items are divisible. Selling hours are not: a 3.5-hour lead that does not fit leaves a 0.5-hour hole, and the greedy rule never looks back to fill it. In the sample pipeline the greedy plan leaves 0.5 hours idle and finishes INR 1,375 (2.2%) below the optimum, by working L04 (INR 6,500 at 65%) instead of L13 (INR 7,000 at 80%). Ranking by quoted value alone is far worse, because it buys large, unlikely deals: it picks three leads (L07, L10, L14) worth INR 33,500 in expectation, 47.8% below the optimum.</p>
+
+<h2>4. Validation</h2>
+<table>
+<tr><th>Check</th><th>Result</th><th>What it establishes</th></tr>
+<tr><td>Exhaustive enumeration, 12 leads at H = 6 h (2<sup>12</sup> = 4,096 subsets)</td><td>same set and same value as the DP: INR 41,325</td><td>the DP is solving the stated problem correctly, not merely a heuristic</td></tr>
+<tr><td>Fractional-knapsack relaxation (upper bound)</td><td>INR 65,575 vs optimum INR 64,150; gap 2.2%</td><td>the integer optimum is provably within 2.2% of the best any plan could do, even with divisible hours</td></tr>
+<tr><td>Greedy by expected value per hour (baseline)</td><td>INR 62,775</td><td>the simple habit is close but leaves INR 1,375 on the table</td></tr>
+<tr><td>Greedy by quoted value (baseline)</td><td>INR 33,500</td><td>ignoring probability is the expensive mistake, not ignoring effort</td></tr>
+</table>
+<p>Reproduce any row with <code>python3 model.py leads.csv</code> (Python 3.9+, standard library only, no network).</p>
+
+<h2>5. Sensitivity: what would change the recommendation</h2>
+
+<h3>5.1 Selling hours (the constraint that actually binds)</h3>
+<table>
+<tr><th class="n">H (hours)</th><th class="n">Expected revenue (INR)</th><th>Leads worked</th></tr>
+<tr><td class="n">4</td><td class="n">29,625</td><td class="mono">L02 L04 L06 L09 L11</td></tr>
+<tr><td class="n">6</td><td class="n">41,325</td><td class="mono">L02 L04 L05 L06 L09 L11</td></tr>
+<tr><td class="n">8</td><td class="n">52,875</td><td class="mono">L02 L04 L05 L06 L09 L11 L12</td></tr>
+<tr><td class="n">10</td><td class="n">64,150</td><td class="mono">L01 L02 L05 L06 L09 L11 L12 L13</td></tr>
+<tr><td class="n">12</td><td class="n">74,375</td><td class="mono">L01 L02 L04 L05 L06 L08 L09 L11 L12 L13</td></tr>
+<tr><td class="n">14</td><td class="n">81,375</td><td class="mono">L01 L02 L03 L04 L05 L06 L08 L09 L11 L12</td></tr>
+<tr><td class="n">20</td><td class="n">103,875</td><td class="mono">all except L07</td></tr>
+</table>
+<p>The marginal value of an hour is not constant. Going from 10 to 10.5 hours is worth INR 4,225, and the very next half-hour adds only INR 400: the plan runs into a gap where the only remaining leads are either too big to fit or too unlikely to pay. The largest quote in the pipeline, L07 at INR 55,000, only enters the plan when the week has <strong>12.5 extra hours</strong> to spend on it. So the answer to "should I chase the big one?" is not "it depends on the quote", it is a number: 12.5 hours.</p>
+
+<h3>5.2 Close probabilities: the list is fragile, the value is not</h3>
+<p>Each <em>p<sub>i</sub></em> is a judgement, so the model was re-run 2,000 times with every probability perturbed independently by &plusmn;30% (uniform, seed 20261227, <code>robustness.py</code>).</p>
+<ul>
+<li>The <em>identical</em> 8-lead set comes back in only <strong>18.5%</strong> of runs.</li>
+<li>But expected revenue stays inside <strong>INR 59,340&ndash;71,691</strong> (5th&ndash;95th percentile) around the INR 64,150 plan, i.e. roughly &plusmn;9%. The plan is robust in value while being unstable in composition.</li>
+<li>Individual retention separates a <strong>core</strong> from the <strong>marginal slots</strong>: L09 (96.7%), L06 (94.5%), L01 (91.3%), L02 (85.3%) and L11 (83.2%) are in the plan in at least four runs out of five. L05, L12, L13 and L04 sit at 73&ndash;78%. L07 and L14 are essentially never worth it at this budget (0.0% and 0.1%).</li>
+</ul>
+<p class="note"><strong>This changes the recommendation, not just the confidence interval.</strong> A plan that only holds 18.5% of the time should not be issued as a fixed list of eight names. The defensible instruction is: work the five-lead core first (L09, L06, L01, L02, L11 &mdash; 5.0 hours), then fill the remaining 5.0 hours with whichever of L05 / L12 / L13 is still live when you get there. Same expected revenue, far less sensitivity to being wrong about one probability.</p>
+
+<h3>5.3 Quote error</h3>
+<p>Scaling every quote by &minus;20% to +20% moves expected revenue proportionally (INR 51,320 to 76,980) and <strong>does not change the chosen set at all</strong>. A uniform quote error is a scale factor on the objective and knapsack is scale-invariant; the recommendation is only exposed to <em>relative</em> mispricing between leads, which is a narrower and more checkable worry.</p>
+
+<h2>6. Insight, trade-off and when the model would mislead</h2>
+<p><strong>Recommendation.</strong> Work the five-lead core, then spend the remaining hours on the best of the marginal three as of the day. Do not chase L07 or L14 this week: their combination of low probability and high hours puts them 12.5 and 8.5 hours out of reach respectively.</p>
+<p><strong>Trade-off.</strong> The plan maximises expected rupees, not the number of clients or the fastest cash. A studio that needs money this month rather than in expectation should raise the weight on short, high-probability leads (L04, L13); a studio that wants two reference clients should force one long-shot in and accept lower expected revenue. The model makes that trade explicit, it does not settle it.</p>
+<p><strong>Limitations.</strong></p>
+<ul>
+<li><strong>Independence is the biggest lie.</strong> If leads come from the same buyer or the same referral circle, wins and losses correlate, and the variance of the week is much higher than the model implies. It would then overstate how safe a broad plan is.</li>
+<li><strong>No delivery constraint.</strong> Winning three projects that need the same two weeks of build time is a worse outcome than the model can see; it treats the pipeline as free of delivery risk.</li>
+<li><strong>Probabilities are point estimates.</strong> The model is only as good as the &plusmn;30% band; a studio with no history has no basis for <em>p<sub>i</sub></em> at all and should use base rates from past quotes.</li>
+<li><strong>It would mislead</strong> when one lead's value is strategic rather than monetary (a logo client, a referral source), or when a relationship is damaged by not following up. Those need a constraint added, not a bigger weight.</li>
+</ul>
+
+<h2>7. Reproducing the reported result</h2>
+<ol>
+<li>Python 3.9+ (developed on 3.11). No third-party packages, no network, no seed needed for the deterministic parts.</li>
+<li><code>python3 model.py leads.csv</code> &rarr; writes <code>out/results.json</code> and prints the optimal plan, both baselines, the upper bound, the exhaustive check, both sensitivity sweeps and the marginal-hour table.</li>
+<li><code>python3 robustness.py</code> &rarr; writes <code>out/robustness.json</code>; the Monte Carlo uses <code>random.Random(20261227)</code>, 2,000 trials, &plusmn;30% uniform perturbation, so the numbers above are exactly reproducible.</li>
+<li>Check: the optimal set for H = 10 is <span class="mono">L01 L02 L05 L06 L09 L11 L12 L13</span> with expected revenue 64,150.00 INR and 10.0 hours used.</li>
+</ol>
+
+<h2>8. Credit, reused work and AI assistance</h2>
+<ul>
+<li><strong>Data:</strong> synthetic, authored for this entry. No real client data, no scraped data, no third-party dataset. Nothing private is included.</li>
+<li><strong>Method:</strong> 0/1 knapsack by dynamic programming and the fractional relaxation are standard textbook results (Kellerer, Pferschy &amp; Pisinger, <em>Knapsack Problems</em>, 2004). No external code was copied; <code>model.py</code> and <code>robustness.py</code> were written for this entry.</li>
+<li><strong>Reused work:</strong> none. This entry shares no code or data with any other project.</li>
+<li><strong>AI assistance, disclosed:</strong> an AI assistant (Anthropic Claude, through the Instinct agent) wrote the Python implementations, the sensitivity and Monte Carlo runs and a first draft of this paper, under the author's direction. Verification: every reported number was produced by running the committed scripts and is reproducible from them; the DP optimum was checked against exhaustive enumeration on a 12-lead instance and against the fractional upper bound; the paper's claims were checked line by line against <code>out/results.json</code> and <code>out/robustness.json</code>.</li>
+<li><strong>Team:</strong> individual entry.</li>
+</ul>
+
+</body></html>
